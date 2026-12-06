@@ -1,0 +1,11 @@
+Stations 1203 km apart, satellite at 500 km
+Shared visibility window : 273 s
+Summed link length       : 1600 - 2327 km
+Two-downlink loss        : 64.9 - 74.0 dB
+Coincidence rate         : 0.26 - 1.93 pairs/s
+QBER                     : 5.1 - 7.9 %
+CHSH value S             : 2.38 - 2.54  (classical limit 2)
+Entangled pairs per pass : 377
+Secure key per pass      : 64 bits (asymptotic BBM92)
+No eavesdropper       : S = 2.38, key QBER = 7.9 %, key bits = 66463  -> entanglement confirmed, keep key
+Intercept-resend Eve  : S = 1.19, key QBER = 29.2 %, key bits = 66463  -> NO Bell violation, abort
