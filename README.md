@@ -1,96 +1,100 @@
 # Satellite Entanglement Distribution Simulator
 
-A Python simulator for **distributing entangled photon pairs from a satellite to two distant ground stations**, and using them for a **Bell test** and **entanglement-based quantum key distribution (E91 / BBM92)**.
+This project simulates a satellite that sends entangled photon pairs to two ground stations far apart. One photon of each pair goes to station A and the other goes to station B. The stations use the pairs for a Bell test and for entanglement-based quantum key distribution (E91 and BBM92). The Micius satellite showed this over 1,200 km in 2017.
 
-A source on the satellite creates pairs of polarisation-entangled photons. One photon of each pair is beamed down to station A and the other to station B, so two places more than a thousand kilometres apart share entanglement directly. This is the dual-downlink scheme demonstrated by the Micius satellite in 2017.
+![Overview of entanglement distribution](docs/images/overview.svg)
 
-## What it models
+## What it does
 
-1. **Two-station pass geometry**: elevation and distance to both stations, and the window when both can see the satellite at once
-2. **Dual optical downlink**: diffraction, pointing jitter, atmosphere and receiver losses for each link
-3. **Coincidence counting**: true pair detections vs accidental coincidences from background light and dark counts
-4. **Bell test**: CHSH value S over the pass. S > 2 proves the entanglement survived the trip.
-5. **BBM92 secure key rate** from the shared entangled pairs
-6. **E91 protocol, photon by photon**, including an intercept-resend eavesdropper caught by the Bell test
+1. Finds the time when both stations can see the satellite.
+2. Calculates the loss of each of the two downlinks.
+3. Counts true photon pairs and false pairs caused by background light and detector noise.
+4. Calculates the Bell (CHSH) value S. A value above 2 proves that the entanglement survived.
+5. Calculates the secure key rate with BBM92.
+6. Runs the E91 protocol photon by photon, with and without an eavesdropper.
 
 ## Results
 
-Default settings: 500 km orbit, ground stations 1203 km apart, 5.9 million pairs/s source, 1.2 m ground telescopes, 10° elevation mask.
+Settings: 500 km orbit, stations 1,203 km apart, 5.9 million pairs per second, 1.2 m telescopes, 10° minimum elevation.
+
+| Quantity | This model | Micius (2017) |
+|---|---|---|
+| Total length of both links | 1,600 to 2,327 km | 1,600 to 2,400 km |
+| Time both stations see the satellite | 273 s | about 275 s |
+| Total loss of both links | 65 to 74 dB | 64 to 82 dB |
+| Detected pairs | 0.3 to 1.9 per second | about 1 per second |
+| Bell value S | 2.38 to 2.54 | 2.37 ± 0.09 |
+| Entangled pairs per pass | 377 | not reported |
+| Secure key per pass (asymptotic) | 64 bits | not reported |
+
+**Figure 1.** Geometry, loss, pair rate and Bell value during one pass. As the satellite moves from A to B, link A gets worse and link B gets better, so the total loss stays almost constant in the middle of the pass.
 
 ![Entanglement pass](results/entanglement_pass.png)
 
-| Quantity | This model | Micius, 2017 |
-|---|---|---|
-| Summed link length | 1600 – 2327 km | 1600 – 2400 km |
-| Shared visibility window | 273 s | ~275 s |
-| Two-downlink loss | 65 – 74 dB | 64 – 82 dB |
-| Detected pairs | 0.3 – 1.9 per second | ~1 per second |
-| CHSH value S | 2.38 – 2.54 | 2.37 ± 0.09 |
-| Entangled pairs per pass | ~380 | - |
-| Secure key per pass (asymptotic) | ~60 bits | - |
+**Figure 2.** Bell test with and without an eavesdropper. The eavesdropper destroys the entanglement, so S falls below 2 and the error rate rises to about 29 %.
 
-The two links trade off: as the satellite moves from A toward B, link A gets worse and link B gets better, so the **total loss stays almost flat** through the middle of the pass.
+![E91 eavesdropper test](results/e91_eavesdropper.png)
 
-**Bell test and eavesdropping.** In E91, Alice and Bob use some of their measurements to compute the CHSH value. If Eve intercepts and re-sends photons, the entanglement is destroyed. S falls below the classical limit of 2 and the key error rate jumps to around 25–30 %.
+| Case | Bell value S | Error rate | Decision |
+|---|---|---|---|
+| No eavesdropper | 2.38 | 7.9 % | Keep the key |
+| Intercept-resend eavesdropper | 1.19 | 29.2 % | Abort |
 
-![E91 eavesdropper](results/e91_eavesdropper.png)
+**Figure 3.** Effect of the distance between the stations. Stations farther apart see the satellite lower in the sky and for a shorter time. Beyond about 2,600 km, a 500 km orbit gives no secure key.
 
-**How far apart can the stations be?** The farther apart they are, the lower the satellite sits in each station's sky, and the shorter the time both can see it. Beyond ~2600 km no secure key is left from a 500 km orbit.
+![Station separation sweep](results/separation_sweep.png)
 
-![Separation sweep](results/separation_sweep.png)
+## Method
 
-## How it works
+**Photon pairs.** With pair rate R and link transmittances η<sub>A</sub> and η<sub>B</sub>:
 
-**Coincidences.** With pair rate R and link transmittances η<sub>A</sub>, η<sub>B</sub>:
+- True pairs: C<sub>true</sub> = R · η<sub>A</sub> · η<sub>B</sub>
+- False pairs: C<sub>acc</sub> = S<sub>A</sub> · S<sub>B</sub> · τ, where S<sub>A</sub> and S<sub>B</sub> are the single-photon count rates and τ is the timing window
 
-- True coincidences: C<sub>true</sub> = R · η<sub>A</sub> · η<sub>B</sub>
-- Accidentals: C<sub>acc</sub> = S<sub>A</sub> · S<sub>B</sub> · τ, where S = R·η + background are the single-photon count rates and τ is the coincidence window
+The loss appears twice (η<sub>A</sub> · η<sub>B</sub>). This is why the total loss is 60 to 80 dB.
 
-Loss enters **twice** (η<sub>A</sub>·η<sub>B</sub>), which is why dual-downlink losses are 60–80 dB, much more than a single downlink.
+**Error rate and Bell value.** E = (e<sub>0</sub>C<sub>true</sub> + ½C<sub>acc</sub>) / (C<sub>true</sub> + C<sub>acc</sub>), visibility V = 1 − 2E, and S = 2√2 · V.
 
-**Error rate and Bell value.** QBER E = (e<sub>0</sub>·C<sub>true</sub> + ½·C<sub>acc</sub>) / (C<sub>true</sub> + C<sub>acc</sub>), visibility V = 1 − 2E, and for a noisy (Werner) state S = 2√2 · V.
+**Key rate (BBM92).** R<sub>key</sub> = q · C · [1 − f·h(E) − h(E)], where h is the binary entropy.
 
-**Key rate (BBM92, asymptotic).** R<sub>key</sub> = q · C · [1 − f·h(E) − h(E)], where h is the binary entropy.
+**E91 angles.** Station A measures at 0°, 22.5° and 45°. Station B measures at 22.5°, 45° and 67.5°. Equal angles give key bits. The other combinations give S.
 
-**E91 angles.** Alice measures at 0°, 22.5°, 45°; Bob at 22.5°, 45°, 67.5°. Matching angles give key bits. The combinations (0°, 45°) × (22.5°, 67.5°) give S = E(0,22.5) − E(0,67.5) + E(45,22.5) + E(45,67.5), with correlation E(a,b) = V·cos 2(a−b).
-
-## Run it
+## How to run
 
 ```bash
 pip install -r requirements.txt
-python simulate_pass.py                    # stations 1200 km apart
-python simulate_pass.py --separation 2000  # try a longer baseline
+python simulate_pass.py                    # stations 1,200 km apart
+python simulate_pass.py --separation 2000  # stations 2,000 km apart
 python e91_demo.py
 ```
 
-Plots are saved in `results/`. Link, source and detector parameters are in `entsat/channel.py` and `entsat/link.py`.
+The figures are saved in `results/`. Settings are in `entsat/channel.py` and `entsat/link.py`.
 
-## Project structure
+## Files
 
-```
-entsat/
-  geometry.py   satellite pass over two ground stations
-  channel.py    optical downlink losses
-  link.py       coincidences, QBER, CHSH value, BBM92 key rate
-  e91.py        photon-by-photon E91 Monte Carlo with optional eavesdropper
-simulate_pass.py   full pass + station separation sweep
-e91_demo.py        Bell test vs eavesdropper
-```
+| File | Purpose |
+|---|---|
+| `entsat/geometry.py` | Satellite pass over two stations |
+| `entsat/channel.py` | Optical downlink loss |
+| `entsat/link.py` | Photon pairs, error rate, Bell value, key rate |
+| `entsat/e91.py` | Photon-by-photon E91 with an optional eavesdropper |
+| `simulate_pass.py` | Full pass and separation sweep |
+| `e91_demo.py` | Bell test and eavesdropper test |
 
 ## Limitations
 
-- Stations lie under the satellite's ground track, the Earth doesn't rotate during the pass, clear night sky
-- No multi-pair emission from the source, no turbulence beyond pointing jitter
-- Asymptotic key rate (no finite-key effects). With only a few hundred pairs per pass, a real system needs finite-key analysis and would extract much less, or nothing, from a single pass.
-- Model parameters were tuned to land near the published Micius numbers. They are not the satellite's actual specifications.
+- Stations lie under the satellite path, Earth rotation is ignored, clear night sky.
+- The source never emits more than one pair at a time, and turbulence is modelled only as pointing error.
+- The key rate is asymptotic. With a few hundred pairs per pass, a real system needs a finite-key analysis and would get much less key.
+- The settings were chosen to match the published Micius results. They are not the real satellite specifications.
 
 ## References
 
-- A. K. Ekert, *Quantum cryptography based on Bell's theorem*, Phys. Rev. Lett. 67, 661 (1991)
-- C. H. Bennett, G. Brassard and N. D. Mermin, *Quantum cryptography without Bell's theorem*, Phys. Rev. Lett. 68, 557 (1992)
-- J. F. Clauser, M. A. Horne, A. Shimony and R. A. Holt, *Proposed experiment to test local hidden-variable theories*, Phys. Rev. Lett. 23, 880 (1969)
-- J. Yin et al., *Satellite-based entanglement distribution over 1200 kilometers*, Science 356, 1140–1144 (2017)
+1. A. K. Ekert, *Quantum cryptography based on Bell's theorem*, Phys. Rev. Lett. 67, 661 (1991).
+2. C. H. Bennett, G. Brassard and N. D. Mermin, *Quantum cryptography without Bell's theorem*, Phys. Rev. Lett. 68, 557 (1992).
+3. J. F. Clauser, M. A. Horne, A. Shimony and R. A. Holt, *Proposed experiment to test local hidden-variable theories*, Phys. Rev. Lett. 23, 880 (1969).
+4. J. Yin et al., *Satellite-based entanglement distribution over 1200 kilometers*, Science 356, 1140–1144 (2017).
 
 ## Author
 
-Fatima Tu Zahra, Electrical Engineering undergrad
+Fatima Tu Zahra, Electrical Engineering undergraduate, Namal University.
